@@ -4,6 +4,7 @@
 #include "app_canRx.h"
 #include "app_canAlerts.h"
 #include "io_shift_register.h"
+#include "tasks.h"
 
 #define SHDN_R_BIT 0
 #define SHDN_G_BIT 1
@@ -106,7 +107,7 @@ static BoardLEDStatus worstBoardStatus(CanNode board)
             missing = app_canAlerts_CRIT_Info_MissingDAMHeartbeat_get();
             break;
         default:
-            missing = false;
+            missing = true;
             break;
     }
 
@@ -166,20 +167,27 @@ void app_leds_update(void)
     {
         led_value |= 1u << PUSH_R_BIT;
     }
-    if (imd_fault)
+    if (!imd_fault)
     {
         led_value |= 1u << IMD_BIT;
     }
-    if (bspd_fault)
+    if (!bspd_fault)
     {
         led_value |= 1u << BSPD_BIT;
     }
-    if (ams_fault)
+    if (!ams_fault)
     {
         led_value |= 1u << AMS_BIT;
     }
-    if (regen_on)
+    // Regen LED: flash state (board switch) OR normal state (from CAN)
+    if (tasks_getRegenFlashState())
     {
+        // Flash feedback - work without CAN bus
+        led_value |= 1u << REGEN_BIT;
+    }
+    else if (regen_on)
+    {
+        // Normal regen state from VC module (from CAN bus)
         led_value |= 1u << REGEN_BIT;
     }
     if (torque_on)
@@ -191,10 +199,10 @@ void app_leds_update(void)
     {
         led_value |= 1u << SHDN_R_BIT;
     }
-    else
-    {
-        led_value |= 1u << SHDN_G_BIT;
-    }
+    //else
+    //{
+    //    led_value |= 1u << SHDN_G_BIT;
+    //}
 
     if (open_wire_check)
     {

@@ -195,7 +195,7 @@
       }
     },
     {
-      "name": "Debug Embedded: CRIT (Quintuna)",
+   jl   "name": "Debug Embedded: CRIT (Quintuna)",
       "cwd": "${workspaceRoot}",
       // binary config
       "executable": "build_fw_dev/firmware/quintuna/CRIT/quintuna_CRIT.hex",

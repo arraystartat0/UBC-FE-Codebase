@@ -149,21 +149,7 @@ void tasks_run100Hz()
             jobs_run100Hz_tick();
         }
 
-        //new: torque vectoring switch -> blink the MCU debug LED 
-        // Read the input directly.
-        const GPIO_PinState sw = HAL_GPIO_ReadPin(torque_vectoring_sig.port, torque_vectoring_sig.pin);
-        if (sw == GPIO_PIN_SET) {
-            if (++blink_div >= 25) {         // 25 * 10 ms = 250 ms
-                blink_div = 0;
-                led_on ^= 1U;
-                HAL_GPIO_WritePin(led.port, led.pin, led_on ? GPIO_PIN_SET : GPIO_PIN_RESET);
-            }
-        } else {
-            blink_div = 0;
-            led_on    = 0;
-            HAL_GPIO_WritePin(led.port, led.pin, GPIO_PIN_RESET);
-        }
-
+        // Regen switch flash functionality is now handled in tasks_getRegenFlashState()
 
         // Watchdog check-in must be the last function called before putting the task to sleep.
         hw_watchdog_checkIn(watchdog);
@@ -195,4 +181,34 @@ void tasks_run1kHz()
         start_ticks += period_ms;
         osDelayUntil(start_ticks);
     }
+}
+
+// function to get regen flash state for LED control
+bool tasks_getRegenFlashState(void)
+{
+    static bool prev_regen_state = false;
+    static uint8_t regen_flash_count = 0;
+    static uint8_t regen_flash_timer = 0;
+    
+    const GPIO_PinState current_regen_state = HAL_GPIO_ReadPin(regen_sig.port, regen_sig.pin);
+    const bool regen_switch_on = (current_regen_state == GPIO_PIN_SET);
+    
+    // Detect rising edge (switch turned on)
+    if (regen_switch_on && !prev_regen_state) {
+        regen_flash_count = 0;  // Start flash sequence
+        regen_flash_timer = 0;
+    }
+    
+    // Handle flash sequence (3 quick flashes)
+    if (regen_flash_count < 3) {
+        if (++regen_flash_timer >= 20) {  // 20 * 10ms = 200ms
+            regen_flash_timer = 0;
+            regen_flash_count++;
+        }
+    }
+    
+    prev_regen_state = regen_switch_on;
+    
+    // return true if we're in the middle of flashing (first half of each flash cycle)
+    return (regen_flash_count < 3) && (regen_flash_timer < 5);
 }
